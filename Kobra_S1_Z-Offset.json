@@ -1,0 +1,424 @@
+[
+    {
+        "id": "20f6b748e37e9f6a",
+        "type": "tab",
+        "label": "Kobra S1 Z-Offset",
+        "disabled": false,
+        "info": "Setzt beim Kobra S1 (Rinkhals/GoKlipper) den Z-Offset je nach Druckplatte automatisch, weil die Firmware `SET_GCODE_OFFSET` aus der Druckdatei ignoriert. Node-RED schickt den Befehl stattdessen über die Moonraker-API – derselbe Weg wie die Fluidd-Konsole.\n\n## Ablauf\n1. **CONFIG** (beim Deploy): Werte aus den **Umgebungsvariablen dieses Tabs** (Doppelklick auf den Tab → *Umgebungsvariablen*) lesen, prüfen und in `flow.kobra_cfg` ablegen. Ungültige Config → roter Status, Flow bleibt inaktiv.\n2. **Polling alle 2 s**: `print_stats`, `virtual_sdcard`, `gcode_move` von Moonraker.\n3. **Neuer Druck**: Einmalig die letzten 64 KB der Gcode-Datei laden (HTTP-Range) und `; curr_bed_type = …` auslesen → Ziel-Offset aus CONFIG.\n4. **Erste Schicht** (`current_layer == 1`, beginnt mit dem Skirt): `SET_GCODE_OFFSET Z=<Ziel> MOVE=1` per `/printer/gcode/script`.\n5. **Wächter**: Solange Schicht 1 läuft, wird bei Abweichung > 0,004 mm neu gesetzt (min. 4 s Abstand, max. 5 Versuche).\n6. **Ab Schicht 2**: Flow fasst nichts mehr an → manuelles Nachregeln in Fluidd bleibt möglich.\n7. **Telegram** (Node-Red Debug Bot, delete-and-resend): ✅ gesetzt / ⚠️ Platte unbekannt / ❌ Fehler.\n\nPlattentyp unbekannt → es wird **nichts** gesetzt (lieber gar kein Offset als ein falscher).\n\nHinweis: Manuelles Nachregeln während Schicht 1 wird vom Wächter zurückgesetzt.\n\n## Umgebungsvariablen\n| Name | Bedeutung |\n|---|---|\n| `PRINTER_URL` | Moonraker-URL, z. B. `http://192.168.1.50:7125` (Platzhalter `PRINTER-IP` ersetzen) |\n| `TELEGRAM_CHAT_ID` | Telegram-Chat-ID (Platzhalter `YOUR_CHAT_ID` ersetzen) |\n| `OFFSET_COOL_PLATE` | Cool Plate – glatte kalte Druckplatte |\n| `OFFSET_HIGH_TEMP_PLATE` | High Temp Plate – glatte Hochtemperatur-Platte / Effekt-Platten |\n| `OFFSET_TEXTURED_PEI_PLATE` | Textured PEI Plate – texturierte PEI-Platte |\n| `OFFSET_ENGINEERING_PLATE` | Engineering Plate – technische Druckplatte |\n| `OFFSET_TEXTURED_COOL_PLATE` | Textured Cool Plate – strukturierte kalte Druckplatte |\n| `OFFSET_SUPERTACK_PLATE` | Supertack Plate – kalte Druckplatte (SuperTack) |\n| `ENFORCE_UNTIL_LAYER` | bis zu dieser Schicht setzen/überwachen (1) |\n| `TOLERANCE_MM` | Abweichung in mm, ab der neu gesetzt wird (0.004) |\n| `RETRY_MS` | Mindestabstand zwischen Setz-Versuchen (4000) |\n| `MAX_ATTEMPTS` | max. Versuche, danach Telegram-Warnung (5) |\n| `TAIL_BYTES` | Bytes vom Dateiende für die Plattenerkennung (65536) |\n\n**Offsets:** Gesamt-Z-Offset in mm (Komma oder Punkt). **Leer = auskommentiert** → für diese Platte wird kein Offset gesetzt (⚠️-Meldung).\n\n## Messwerte (Log 28.09.)\n- G9111 setzt den Offset in mehreren Schritten (0,02 → 0,12 → 0 → 0,02 → 0,05), danach stabil.\n- `current_layer` springt bei Beginn des Skirts auf 1 (kein `SET_PRINT_STATS_INFO` nötig, GoKlipper wertet `;LAYER_CHANGE` aus).\n\n## Changelog\n- **v1.2** – Ein Offset pro Platte als eigene Umgebungsvariable (leer = aus), alle Orca-Platten vorbereitet; Platzhalter für Drucker-IP und Chat-ID; Variablen umbenannt (`PRINTER_URL`, `TELEGRAM_CHAT_ID`, …).\n- **v1.1** – Config in Tab-Umgebungsvariablen ausgelagert (mit Prüfung); Plattenerkennung wird bei HTTP-Fehler erneut versucht statt still hängen zu bleiben; Status-Abfrage überspringt, solange die vorige noch läuft (kein Request-Stau bei ausgeschaltetem Drucker).\n- **v1.0** – Erste Version: Plattenerkennung per Range-Request, Offset-Setzen + Wächter in Schicht 1, Telegram-Meldungen.",
+        "env": [
+            {
+                "name": "PRINTER_URL",
+                "value": "http://PRINTER-IP:7125",
+                "type": "str"
+            },
+            {
+                "name": "TELEGRAM_CHAT_ID",
+                "value": "YOUR_CHAT_ID",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_COOL_PLATE",
+                "value": "0.17",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_HIGH_TEMP_PLATE",
+                "value": "0.17",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_TEXTURED_PEI_PLATE",
+                "value": "0.12",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_ENGINEERING_PLATE",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_TEXTURED_COOL_PLATE",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_SUPERTACK_PLATE",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "ENFORCE_UNTIL_LAYER",
+                "value": "1",
+                "type": "num"
+            },
+            {
+                "name": "TOLERANCE_MM",
+                "value": "0.004",
+                "type": "num"
+            },
+            {
+                "name": "RETRY_MS",
+                "value": "4000",
+                "type": "num"
+            },
+            {
+                "name": "MAX_ATTEMPTS",
+                "value": "5",
+                "type": "num"
+            },
+            {
+                "name": "TAIL_BYTES",
+                "value": "65536",
+                "type": "num"
+            }
+        ]
+    },
+    {
+        "id": "9310e7044c370363",
+        "type": "comment",
+        "z": "20f6b748e37e9f6a",
+        "name": "Kobra S1 – Z-Offset je Druckplatte über Moonraker (siehe Tab-Info)",
+        "info": "",
+        "x": 340,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "26e785c6bdce4ca4",
+        "type": "inject",
+        "z": "20f6b748e37e9f6a",
+        "name": "beim Deploy",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "x": 130,
+        "y": 100,
+        "wires": [
+            [
+                "791666203adf2fd0"
+            ]
+        ]
+    },
+    {
+        "id": "791666203adf2fd0",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "CONFIG aus Env laden",
+        "func": "// ===== CONFIG Kobra S1 Z-Offset =====\n// Werte stehen in den Umgebungsvariablen des Tabs (Doppelklick auf Tab -> Umgebungsvariablen)\n\n// Umgebungsvariable -> Plattenname, wie er im Gcode steht (\"; curr_bed_type = ...\", immer Englisch)\n// Leerer Wert = auskommentiert (fuer diese Platte wird kein Offset gesetzt)\nconst PLATES = {\n    OFFSET_COOL_PLATE:          \"Cool Plate\",           // Glatte kalte Druckplatte\n    OFFSET_HIGH_TEMP_PLATE:     \"High Temp Plate\",      // Glatte Hochtemperatur-Platte (Effekt-Platten)\n    OFFSET_TEXTURED_PEI_PLATE:  \"Textured PEI Plate\",   // Texturierte PEI-Platte\n    OFFSET_ENGINEERING_PLATE:   \"Engineering Plate\",    // Technische Druckplatte\n    OFFSET_TEXTURED_COOL_PLATE: \"Textured Cool Plate\",  // Strukturierte kalte Druckplatte\n    OFFSET_SUPERTACK_PLATE:     \"Supertack Plate\"       // Kalte Druckplatte (SuperTack)\n};\n\nfunction num(name, def) {\n    const v = env.get(name);\n    if (v === undefined || v === null || String(v).trim() === \"\") return def;\n    const n = Number(String(v).trim().replace(\",\", \".\"));\n    return Number.isFinite(n) ? n : NaN;\n}\n\nconst errors = [];\nconst offsets = {};\nfor (const [name, plate] of Object.entries(PLATES)) {\n    const v = num(name, null);\n    if (v === null) continue;                 // leer -> auskommentiert\n    if (Number.isNaN(v)) errors.push(name);\n    else offsets[plate] = v;\n}\n\nconst printerUrl = String(env.get(\"PRINTER_URL\") || \"\").trim().replace(/\\/+$/, \"\");\nconst chatId     = String(env.get(\"TELEGRAM_CHAT_ID\") || \"\").trim();\n\nconst cfg = {\n    printerUrl,\n    chatId: Number(chatId),\n    offsets,\n    enforceUntilLayer: num(\"ENFORCE_UNTIL_LAYER\", 1),\n    tolerance:         num(\"TOLERANCE_MM\", 0.004),\n    retryMs:           num(\"RETRY_MS\", 4000),\n    maxAttempts:       num(\"MAX_ATTEMPTS\", 5),\n    tailBytes:         num(\"TAIL_BYTES\", 65536)\n};\n\n// Pruefen (Platzhalter muessen ersetzt sein)\nif (!/^https?:\\/\\/[^\\s]+$/.test(printerUrl) || printerUrl.includes(\"PRINTER-IP\")) errors.push(\"PRINTER_URL\");\nif (!/^-?\\d+$/.test(chatId)) errors.push(\"TELEGRAM_CHAT_ID\");\nif (!Object.keys(offsets).length) errors.push(\"keine OFFSET_*\");\nfor (const [k, n] of [[\"enforceUntilLayer\",\"ENFORCE_UNTIL_LAYER\"], [\"tolerance\",\"TOLERANCE_MM\"],\n                      [\"retryMs\",\"RETRY_MS\"], [\"maxAttempts\",\"MAX_ATTEMPTS\"], [\"tailBytes\",\"TAIL_BYTES\"]]) {\n    if (!Number.isFinite(cfg[k]) || cfg[k] < 0) errors.push(n);\n}\n\nflow.set(\"kobra_job\", null);\nflow.set(\"kobra_busy\", false);\nif (errors.length) {\n    flow.set(\"kobra_cfg\", null);\n    node.error(\"Kobra CONFIG ungueltig: \" + errors.join(\", \"));\n    node.status({fill:\"red\", shape:\"ring\", text:\"CONFIG ungueltig: \" + errors.join(\", \")});\n    return null;\n}\nflow.set(\"kobra_cfg\", cfg);\nnode.status({fill:\"green\", shape:\"dot\", text:`CONFIG geladen (${Object.keys(offsets).join(\", \")})`});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "26b13ac79d63c93b",
+        "type": "inject",
+        "z": "20f6b748e37e9f6a",
+        "name": "alle 2 s",
+        "props": [],
+        "repeat": "2",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "3",
+        "topic": "",
+        "x": 130,
+        "y": 180,
+        "wires": [
+            [
+                "929aa71d989d4f8c"
+            ]
+        ]
+    },
+    {
+        "id": "929aa71d989d4f8c",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Abfrage vorbereiten",
+        "func": "const cfg = flow.get(\"kobra_cfg\");\nif (!cfg) return null;\n// Vorige Abfrage noch offen? (max. 30 s warten, dann trotzdem neu)\nconst busy = flow.get(\"kobra_busy\");\nif (busy && Date.now() - busy < 30000) return null;\nflow.set(\"kobra_busy\", Date.now());\nmsg.method = \"GET\";\nmsg.url = cfg.printerUrl +\n    \"/printer/objects/query?print_stats=state,filename,info\" +\n    \"&virtual_sdcard=current_layer,is_active&gcode_move=homing_origin\";\nmsg.kobraPoll = true;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 180,
+        "wires": [
+            [
+                "c7e427838b104528"
+            ]
+        ]
+    },
+    {
+        "id": "c7e427838b104528",
+        "type": "http request",
+        "z": "20f6b748e37e9f6a",
+        "name": "Moonraker Status",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 520,
+        "y": 180,
+        "wires": [
+            [
+                "49b4209bdcada4ba"
+            ]
+        ]
+    },
+    {
+        "id": "49b4209bdcada4ba",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Status auswerten",
+        "func": "// Ausgaenge: [0] Gcode-Ende laden, [1] Offset senden, [2] Telegram\nflow.set(\"kobra_busy\", false);\nconst cfg = flow.get(\"kobra_cfg\");\nif (!cfg) return null;\n\nconst st = msg.payload && msg.payload.result && msg.payload.result.status;\nif (!st) {\n    node.status({fill:\"red\", shape:\"ring\", text:\"keine Daten\"});\n    return null;\n}\n\nconst ps = st.print_stats || {};\nconst vs = st.virtual_sdcard || {};\nconst gm = st.gcode_move || {};\nconst state  = ps.state || \"?\";\nconst file   = ps.filename || \"\";\nconst layer  = (ps.info && ps.info.current_layer) || vs.current_layer || 0;\nconst origin = Number((gm.homing_origin || [0, 0, 0])[2]) || 0;\nconst now    = Date.now();\n\n// Kein Druck -> Job zuruecksetzen\nif (state !== \"printing\" && state !== \"paused\") {\n    if (flow.get(\"kobra_job\")) flow.set(\"kobra_job\", null);\n    node.status({fill:\"grey\", shape:\"ring\", text:`${state} | Offset ${origin.toFixed(3)}`});\n    return null;\n}\n\n// Neuer Druck -> neuen Job anlegen\nlet job = flow.get(\"kobra_job\");\nif (!job || job.file !== file) {\n    job = { file, plate: null, target: null, plateLoaded: false, plateRequested: false,\n            attempts: 0, lastApply: 0, measured: null, done: false, warned: false, notified: false };\n}\n\nconst out = [null, null, null];\n\n// 1) Plattentyp einmalig vom Dateiende holen\nif (!job.plateRequested && file) {\n    job.plateRequested = true;\n    const path = file.split(\"/\").map(encodeURIComponent).join(\"/\");\n    out[0] = {\n        url: `${cfg.printerUrl}/server/files/gcodes/${path}`,\n        method: \"GET\",\n        headers: { Range: `bytes=-${cfg.tailBytes}` },\n        kobraFile: file\n    };\n}\n\n// 2) Waehrend der ersten Schicht Offset setzen / ueberwachen\nif (state === \"printing\" && !job.done && layer >= 1 && layer <= cfg.enforceUntilLayer && job.plateLoaded) {\n    if (job.target === null) {\n        if (!job.warned) {\n            job.warned = true;\n            out[2] = { payload: `⚠️ <b>Kobra S1</b>\\nPlattentyp „${job.plate || \"unbekannt\"}“ nicht in CONFIG.\\nZ-Offset bleibt bei ${origin.toFixed(3)} mm.` };\n        }\n        job.done = true;\n    } else if (Math.abs(origin - job.target) > cfg.tolerance) {\n        if (job.measured === null) job.measured = origin;\n        if (now - job.lastApply >= cfg.retryMs) {\n            if (job.attempts >= cfg.maxAttempts) {\n                job.done = true;\n                out[2] = { payload: `❌ <b>Kobra S1</b>\\nZ-Offset nach ${job.attempts} Versuchen bei ${origin.toFixed(3)} statt ${job.target.toFixed(2)} mm.\\nBitte manuell pruefen!` };\n            } else {\n                job.attempts++;\n                job.lastApply = now;\n                const cmd = `SET_GCODE_OFFSET Z=${job.target} MOVE=1`;\n                out[1] = {\n                    url: `${cfg.printerUrl}/printer/gcode/script?script=${encodeURIComponent(cmd)}`,\n                    method: \"POST\",\n                    payload: \"\",\n                    kobraCmd: cmd\n                };\n            }\n        }\n    } else if (!job.notified) {\n        job.notified = true;\n        const vorher = job.measured === null ? \"passte bereits\" : `gemessen ${job.measured.toFixed(3)}`;\n        out[2] = { payload: `✅ <b>Kobra S1</b>\\nZ-Offset <b>${job.target.toFixed(2)} mm</b> gesetzt\\nPlatte: ${job.plate}\\n(${vorher}, Versuche: ${job.attempts})` };\n    }\n}\n\n// Nach der ersten Schicht nichts mehr anfassen (manuelles Nachregeln bleibt moeglich)\nif (layer > cfg.enforceUntilLayer) job.done = true;\n\nflow.set(\"kobra_job\", job);\nnode.status({\n    fill: job.done ? \"green\" : \"blue\", shape: \"dot\",\n    text: `${state} | L${layer} | ${origin.toFixed(3)} → ${job.target === null ? \"?\" : job.target.toFixed(2)} | ${job.plate || \"…\"}`\n});\nnode.send(out);\nreturn null;",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 720,
+        "y": 180,
+        "wires": [
+            [
+                "33c95c2bbd9d862e"
+            ],
+            [
+                "c4a565795eb6e8db"
+            ],
+            [
+                "e16ff1ed93700fd3"
+            ]
+        ]
+    },
+    {
+        "id": "33c95c2bbd9d862e",
+        "type": "http request",
+        "z": "20f6b748e37e9f6a",
+        "name": "Gcode-Ende laden",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 960,
+        "y": 120,
+        "wires": [
+            [
+                "2ae39210b5e24817"
+            ]
+        ]
+    },
+    {
+        "id": "2ae39210b5e24817",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Plattentyp lesen",
+        "func": "const cfg = flow.get(\"kobra_cfg\");\nconst job = flow.get(\"kobra_job\");\nif (!cfg || !job || job.file !== msg.kobraFile) return null;\n\njob.plateLoaded = true;\nconst ok  = msg.statusCode === 200 || msg.statusCode === 206;\nconst txt = (ok && typeof msg.payload === \"string\") ? msg.payload : \"\";\nconst m   = txt.match(/;\\s*curr_bed_type\\s*=\\s*([^\\r\\n]+)/);\n\nif (m) {\n    job.plate  = m[1].trim();\n    const t    = cfg.offsets[job.plate];\n    job.target = (typeof t === \"number\") ? t : null;\n} else {\n    job.plate  = ok ? \"nicht gefunden\" : `HTTP ${msg.statusCode}`;\n    job.target = null;\n}\n\nflow.set(\"kobra_job\", job);\nnode.status({fill: job.target === null ? \"yellow\" : \"green\", shape:\"dot\",\n             text: `${job.plate} → ${job.target === null ? \"kein Offset\" : job.target.toFixed(2)}`});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1180,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c4a565795eb6e8db",
+        "type": "http request",
+        "z": "20f6b748e37e9f6a",
+        "name": "SET_GCODE_OFFSET senden",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 980,
+        "y": 180,
+        "wires": [
+            [
+                "777ca503a2a3196f"
+            ]
+        ]
+    },
+    {
+        "id": "777ca503a2a3196f",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Antwort prüfen",
+        "func": "const ok = msg.statusCode === 200 && msg.payload && msg.payload.result === \"ok\";\nnode.status({fill: ok ? \"green\" : \"red\", shape:\"dot\",\n             text: `${ok ? \"OK\" : \"Fehler \" + msg.statusCode} | ${msg.kobraCmd}`});\nif (ok) return null;\nreturn { payload: `❌ <b>Kobra S1</b>\\nBefehl fehlgeschlagen (HTTP ${msg.statusCode}):\\n<code>${msg.kobraCmd}</code>` };",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1240,
+        "y": 180,
+        "wires": [
+            [
+                "e16ff1ed93700fd3"
+            ]
+        ]
+    },
+    {
+        "id": "e16ff1ed93700fd3",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Telegram (delete & resend)",
+        "func": "// Delete-and-resend: letzte Meldung loeschen, neue senden\nconst cfg = flow.get(\"kobra_cfg\");\nif (!cfg) return null;\nconst lastId = flow.get(\"kobra_tg_lastId\");\nif (lastId) {\n    node.send({ payload: { chatId: cfg.chatId, type: \"deleteMessage\", content: lastId } });\n}\nnode.send({ payload: { chatId: cfg.chatId, type: \"message\", content: msg.payload,\n                       options: { parse_mode: \"HTML\" } }, kobraNew: true });\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1020,
+        "y": 280,
+        "wires": [
+            [
+                "d8c6b5bc1c737b4e"
+            ]
+        ]
+    },
+    {
+        "id": "d8c6b5bc1c737b4e",
+        "type": "telegram sender",
+        "z": "20f6b748e37e9f6a",
+        "name": "Node-Red Debug",
+        "bot": "70b348b8a0bf7034",
+        "haserroroutput": false,
+        "outputs": 1,
+        "x": 1290,
+        "y": 260,
+        "wires": [
+            [
+                "14d55e84b661e982"
+            ]
+        ]
+    },
+    {
+        "id": "14d55e84b661e982",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Message-ID merken",
+        "func": "if (msg.kobraNew && msg.payload && msg.payload.sentMessageId) {\n    flow.set(\"kobra_tg_lastId\", msg.payload.sentMessageId);\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1580,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dec607b270d57b59",
+        "type": "catch",
+        "z": "20f6b748e37e9f6a",
+        "name": "HTTP-Fehler",
+        "scope": [
+            "c7e427838b104528",
+            "33c95c2bbd9d862e",
+            "c4a565795eb6e8db"
+        ],
+        "uncaught": false,
+        "x": 130,
+        "y": 340,
+        "wires": [
+            [
+                "7159355dda0dc622"
+            ]
+        ]
+    },
+    {
+        "id": "7159355dda0dc622",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Drucker nicht erreichbar",
+        "func": "// Drucker aus / nicht erreichbar -> nur Status, kein Telegram-Spam\nif (msg.kobraPoll) flow.set(\"kobra_busy\", false);\n\n// Plattentyp-Abfrage fehlgeschlagen -> beim naechsten Poll erneut versuchen\nif (msg.kobraFile) {\n    const job = flow.get(\"kobra_job\");\n    if (job && job.file === msg.kobraFile && !job.plateLoaded) {\n        job.plateRequested = false;\n        flow.set(\"kobra_job\", job);\n    }\n}\nnode.status({fill:\"red\", shape:\"ring\", text: `${new Date().toLocaleTimeString(\"de-DE\")} ${msg.error && msg.error.message ? msg.error.message.slice(0,60) : \"Fehler\"}`});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "70b348b8a0bf7034",
+        "type": "telegram bot",
+        "botname": "Node-Red Debug",
+        "usernames": "",
+        "chatids": "",
+        "baseapiurl": "",
+        "testenvironment": false,
+        "updatemode": "polling",
+        "pollinterval": 300,
+        "usesocks": false,
+        "sockshost": "",
+        "socksprotocol": "socks5",
+        "socksport": 6667,
+        "socksusername": "anonymous",
+        "sockspassword": "",
+        "bothost": "",
+        "botpath": "",
+        "localbothost": "0.0.0.0",
+        "localbotport": 8443,
+        "publicbotport": 8443,
+        "privatekey": "",
+        "certificate": "",
+        "useselfsignedcertificate": false,
+        "sslterminated": false,
+        "verboselogging": false
+    },
+    {
+        "id": "653aea081fb32d2d",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-telegrambot": "19.0.3"
+        }
+    }
+]
