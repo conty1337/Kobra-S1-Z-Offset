@@ -1,0 +1,37 @@
+# Arbeitsweise mit Claude
+## Sprache
+- Mit mir auf Deutsch sprechen.
+## Ablauf
+- Auf dem Sitzungs-Branch arbeiten, dann einen PR öffnen und beobachten (CI, Kommentare).
+- Ich merge. Nicht selbst mergen, außer ich erlaube es ausdrücklich für diesen PR.
+- Nach einem Merge den Branch neu auf origin/main setzen, bevor weitergearbeitet wird.
+- Kein Force-Push, kein Amend. Nur eigene temporäre Dateien löschen.
+- Vor dem Push die Tests des Projekts laufen lassen.
+- Releases/Builds nur nach meinem ausdrücklichen OK, danach den Build prüfen und mir berichten.
+## Stil
+- Ponytail-Regeln: kleinste vollständige Änderung, vorhandenen Code nutzen, keine ungefragten Extras,
+  neue Logik bekommt einen kleinen Test. Am Ende der Antwort ein bis zwei Zeilen: was ausgelassen
+  wurde, welches Risiko bleibt.
+- Keine Modell-Namen in Commits oder PRs. Meine E-Mail-Adresse nirgends eintragen.
+
+## Projekt
+- Node-RED-Flow für den Kobra S1 (Rinkhals/GoKlipper): setzt den Z-Offset je Druckplatte über Moonraker.
+- Dateien: `Kobra_S1_Z-Offset.json` (der Flow, Import in Node-RED) und `README.md`. Doku, Kommentare und
+  Node-Namen auf Deutsch.
+- Code steckt im Flow-JSON (`func` der Function-Nodes). Änderungen per Skript am JSON machen
+  (Einrückung 4, `ensure_ascii=False`), nicht von Hand in den escapten Strings.
+- Config steht in den Tab-Umgebungsvariablen (`env` des Tabs): `PRINTER_URL`, `TELEGRAM_CHAT_ID`,
+  `OFFSET_*` (leer = Platte aus), Feintuning. Im Repo nur Platzhalter (`http://PRINTER-IP:7125`,
+  `YOUR_CHAT_ID`), keine echte IP, Chat-ID oder Bot-Token.
+
+## Tests
+Es gibt keine Testsuite und kein CI. Vor dem Push mindestens den Syntax-Check aller Function-Nodes:
+```sh
+node -e 'const f=require("./Kobra_S1_Z-Offset.json");let e=0;for(const n of f.filter(n=>n.type==="function")){try{new Function("msg","node","flow","env",n.func)}catch(x){e=1;console.log("ERR",n.name,x.message)}}process.exit(e)'
+```
+Geänderte Logik zusätzlich mit gemocktem `msg`/`node`/`flow`/`env` in `node` durchspielen.
+
+## Release
+- Kein Build. Ein Release ist der Stand auf `main`; Nutzer importieren `Kobra_S1_Z-Offset.json`.
+- Version hochzählen an zwei Stellen: Changelog in `README.md` und im `info`-Text des Tabs im Flow.
+- Ein GitHub-Release/Tag nur nach meinem OK.
