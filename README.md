@@ -1,5 +1,7 @@
 # Kobra S1 – Z-Offset je Druckplatte (Node-RED)
 
+[English](README.en.md) | **Deutsch**
+
 Node-RED-Flow, der beim **Anycubic Kobra S1** mit **Rinkhals/GoKlipper** den Z-Offset automatisch passend zur eingelegten Druckplatte setzt.
 
 Die Firmware ignoriert `SET_GCODE_OFFSET` aus der Druckdatei. Der Flow schickt den Befehl deshalb über die **Moonraker-API** (`/printer/gcode/script`), also auf demselben Weg wie die Fluidd-Konsole.
@@ -112,3 +114,7 @@ Bei mehreren Filamenten in einer Datei gilt das Filament des ersten `T<n>` im Gc
   - Plattenerkennung wird bei einem HTTP-Fehler erneut versucht, statt still hängen zu bleiben.
   - Status-Abfrage wird übersprungen, solange die vorige noch läuft. So stauen sich bei ausgeschaltetem Drucker keine Requests.
 - **v1.0** – Erste Version: Plattenerkennung per Range-Request, Offset-Setzen und Wächter in Schicht 1, Telegram-Meldungen.
+
+## Lizenz
+
+[MIT](LICENSE)

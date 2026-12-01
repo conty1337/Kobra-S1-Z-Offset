@@ -16,8 +16,8 @@
 
 ## Projekt
 - Node-RED-Flow für den Kobra S1 (Rinkhals/GoKlipper): setzt den Z-Offset je Druckplatte über Moonraker.
-- Dateien: `Kobra_S1_Z-Offset.json` (der Flow, Import in Node-RED) und `README.md`. Doku, Kommentare und
-  Node-Namen auf Deutsch.
+- Dateien: `Kobra_S1_Z-Offset.json` (der Flow, Import in Node-RED), `README.md` (Deutsch) und `README.en.md`
+  (Englisch). Kommentare und Node-Namen auf Deutsch. Doku-Änderungen immer in beiden READMEs.
 - Code steckt im Flow-JSON (`func` der Function-Nodes). Änderungen per Skript am JSON machen
   (Einrückung 4, `ensure_ascii=False`), nicht von Hand in den escapten Strings.
 - Config steht in den Tab-Umgebungsvariablen (`env` des Tabs): `PRINTER_URL`, `TELEGRAM_CHAT_ID`,
@@ -33,5 +33,5 @@ Geänderte Logik zusätzlich mit gemocktem `msg`/`node`/`flow`/`env` in `node` d
 
 ## Release
 - Kein Build. Ein Release ist der Stand auf `main`; Nutzer importieren `Kobra_S1_Z-Offset.json`.
-- Version hochzählen an zwei Stellen: Changelog in `README.md` und im `info`-Text des Tabs im Flow.
+- Version hochzählen: Changelog in `README.md`, `README.en.md` und im `info`-Text des Tabs im Flow.
 - Ein GitHub-Release/Tag nur nach meinem OK.
