@@ -68,6 +68,14 @@ Druckst du verschiedene Filamente auf derselben Platte, z. B. PLA und PETG auf d
 Cool Plate|PETG=aus; Textured PEI Plate|PETG=0.15
 ```
 
+**Vorlage zum Kopieren** mit PLA, PETG, ABS, ASA und TPU. Die Zahlen sind nur Beispiele, trag deine eigenen ermittelten Werte ein und lösch Kombinationen, die du nicht brauchst:
+
+```
+Cool Plate|PLA=0.17; Cool Plate|PETG=aus; Textured PEI Plate|PLA=0.12; Textured PEI Plate|PETG=0.15; Textured PEI Plate|ABS=0.12; Textured PEI Plate|ASA=0.12; Textured PEI Plate|TPU=0.20
+```
+
+Weitere Filamente (z. B. `PC`, `PA`, `PLA-CF`) gehen genauso, sie müssen nur so heißen wie `filament_type` in Orca.
+
 - Format `Platte|Filament=Wert`, mehrere Einträge mit `;` getrennt.
 - Die Platte muss exakt einem Orca-Namen aus der Tabelle oben entsprechen. Beim Filament (`filament_type` aus Orca, z. B. `PLA`, `PETG`) spielt Groß-/Kleinschreibung keine Rolle.
 - Wert in mm (Punkt oder Komma). `aus`, `off`, `-` oder leer bedeutet: Bei dieser Kombination wird der Offset nicht angefasst, und es kommt eine ℹ️-Meldung.
