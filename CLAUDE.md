@@ -38,6 +38,10 @@ python3 tools/build_en_flow.py --check
 Geänderte Logik zusätzlich mit gemocktem `msg`/`node`/`flow`/`env` in `node` durchspielen.
 
 ## Release
-- Kein Build. Ein Release ist der Stand auf `main`; Nutzer importieren `Kobra_S1_Z-Offset.json`.
+- Kein Build. Nutzer importieren `Kobra_S1_Z-Offset.json` oder `.en.json`, aus `main` oder aus den Releases.
 - Version hochzählen: Changelog in `README.md`, `README.en.md` und im `info`-Text des Tabs im Flow.
-- Ein GitHub-Release/Tag nur nach meinem OK.
+- Releases legt `.github/workflows/release.yml` an, sobald ein Tag `vX.Y` gepusht wird: prüft die Flows,
+  hängt beide JSON-Dateien an, Text kommt aus `tools/release_notes.py` (Changelog-Eintrag beider READMEs).
+  Claude darf Releases nicht direkt per API anlegen, nur den Tag pushen.
+- Ablauf nach meinem OK: Branch ist gemergt → auf `origin/main` setzen → `python3 tools/release_notes.py vX.Y`
+  prüfen → `git tag vX.Y origin/main && git push origin vX.Y` → Actions-Lauf und Release-Seite prüfen und berichten.
