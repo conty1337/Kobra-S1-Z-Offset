@@ -1,0 +1,28 @@
+name: Release
+
+# Ein gepushter Tag vX.Y legt den Release mit beiden Flow-Dateien an.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Flows pruefen
+        run: |
+          node -e 'const f=require("./Kobra_S1_Z-Offset.json");let e=0;for(const n of f.filter(n=>n.type==="function")){try{new Function("msg","node","flow","env",n.func)}catch(x){e=1;console.log("ERR",n.name,x.message)}}process.exit(e)'
+          python3 tools/build_en_flow.py --check
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release_notes.py "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" Kobra_S1_Z-Offset.en.json Kobra_S1_Z-Offset.json \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
