@@ -29,7 +29,7 @@ Ist der Plattentyp unbekannt, wird **nichts** gesetzt. Lieber gar kein Offset al
 
 ## Installation
 
-1. In Node-RED über **Menü → Importieren** die Datei [`Kobra_S1_Z-Offset.json`](Kobra_S1_Z-Offset.json) importieren.
+1. In Node-RED über **Menü → Importieren** die Datei [`Kobra_S1_Z-Offset.json`](Kobra_S1_Z-Offset.json) importieren (deutsch). Eine englische Fassung mit gleicher Funktion ist [`Kobra_S1_Z-Offset.en.json`](Kobra_S1_Z-Offset.en.json). Importiere nur eine der beiden.
 2. In der Telegram-Bot-Config-Node (`Node-Red Debug`) den **Bot-Token** eintragen. Der Token ist nicht im Export enthalten. Unter *Chat-IDs* kannst du optional deine Chat-ID als Freigabe eintragen.
 3. Mit einem Doppelklick auf den Tab **Kobra S1 Z-Offset** die **Umgebungsvariablen** öffnen, die Platzhalter ersetzen und die Offsets anpassen (siehe unten).
 4. **Deploy**. Die Node `CONFIG aus Env laden` sollte grün „CONFIG geladen (…)“ mit den aktiven Platten anzeigen.
@@ -104,7 +104,7 @@ Bei mehreren Filamenten in einer Datei gilt das Filament des ersten `T<n>` im Gc
 
 ## Changelog
 
-- **v1.3** – Optionale Regeln je Platte + Filament (`OFFSET_PLATE_FILAMENT`), z. B. PETG auf der Cool Plate nicht anfassen. Das Filament der ersten Schicht kommt aus `filament_type` und dem Start-Werkzeug `T<n>`.
+- **v1.3** – Optionale Regeln je Platte + Filament (`OFFSET_PLATE_FILAMENT`), z. B. PETG auf der Cool Plate nicht anfassen. Das Filament der ersten Schicht kommt aus `filament_type` und dem Start-Werkzeug `T<n>`. Englische Fassung des Flows (`Kobra_S1_Z-Offset.en.json`) und englische README.
 - **v1.2**
   - Jede Platte hat eine eigene Umgebungsvariable (leer = auskommentiert). Alle Orca-Platten sind vorbereitet.
   - Platzhalter für Drucker-IP und Telegram-Chat-ID.

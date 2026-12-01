@@ -17,7 +17,9 @@
 ## Projekt
 - Node-RED-Flow für den Kobra S1 (Rinkhals/GoKlipper): setzt den Z-Offset je Druckplatte über Moonraker.
 - Dateien: `Kobra_S1_Z-Offset.json` (der Flow, Import in Node-RED), `README.md` (Deutsch) und `README.en.md`
-  (Englisch). Kommentare und Node-Namen auf Deutsch. Doku-Änderungen immer in beiden READMEs.
+  (Englisch). `Kobra_S1_Z-Offset.en.json` ist der englische Flow und wird nur mit
+  `python3 tools/build_en_flow.py` aus dem deutschen erzeugt, nie von Hand bearbeiten. Bei neuen oder geänderten
+  deutschen Texten die Übersetzungen im Skript ergänzen. Kommentare und Node-Namen auf Deutsch. Doku-Änderungen immer in beiden READMEs.
 - Code steckt im Flow-JSON (`func` der Function-Nodes). Änderungen per Skript am JSON machen
   (Einrückung 4, `ensure_ascii=False`), nicht von Hand in den escapten Strings.
 - Config steht in den Tab-Umgebungsvariablen (`env` des Tabs): `PRINTER_URL`, `TELEGRAM_CHAT_ID`,
@@ -28,6 +30,10 @@
 Es gibt keine Testsuite und kein CI. Vor dem Push mindestens den Syntax-Check aller Function-Nodes:
 ```sh
 node -e 'const f=require("./Kobra_S1_Z-Offset.json");let e=0;for(const n of f.filter(n=>n.type==="function")){try{new Function("msg","node","flow","env",n.func)}catch(x){e=1;console.log("ERR",n.name,x.message)}}process.exit(e)'
+```
+Danach prüfen, ob der englische Flow aktuell ist (Exit-Code ≠ 0, wenn nicht):
+```sh
+python3 tools/build_en_flow.py --check
 ```
 Geänderte Logik zusätzlich mit gemocktem `msg`/`node`/`flow`/`env` in `node` durchspielen.
 

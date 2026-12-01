@@ -1,0 +1,429 @@
+[
+    {
+        "id": "20f6b748e37e9f6a",
+        "type": "tab",
+        "label": "Kobra S1 Z-Offset",
+        "disabled": false,
+        "info": "Automatically sets the Z-offset on the Kobra S1 (Rinkhals/GoKlipper) depending on the build plate, because the firmware ignores `SET_GCODE_OFFSET` from the print file. Instead, Node-RED sends the command through the Moonraker API – the same way as the Fluidd console.\n\n## How it works\n1. **CONFIG** (on deploy): read the values from the **environment variables of this tab** (double-click the tab → *Environment variables*), validate them and store them in `flow.kobra_cfg`. Invalid config → red status, flow stays inactive.\n2. **Polling every 2 s**: `print_stats`, `virtual_sdcard`, `gcode_move` from Moonraker.\n3. **New print**: load the last 64 KB of the G-code file once (HTTP range) and read `; curr_bed_type = …` and `; filament_type = …`. If there are plate+filament rules, also load the first 128 KB: the first `T<n>` is the starting tool → filament of the first layer. Target offset: matching rule, otherwise plate value.\n4. **First layer** (`current_layer == 1`, starts with the skirt): `SET_GCODE_OFFSET Z=<target> MOVE=1` via `/printer/gcode/script`.\n5. **Watchdog**: while layer 1 is printing, the offset is set again on a deviation > 0.004 mm (min. 4 s apart, max. 5 attempts).\n6. **From layer 2 on**: the flow touches nothing → manual fine-tuning in Fluidd stays possible.\n7. **Telegram** (Node-Red Debug bot, delete-and-resend): ✅ set / ℹ️ rule \"off\" / ⚠️ plate unknown / ❌ error.\n\nPlate type unknown → **nothing** is set (no offset is better than a wrong one).\n\nNote: manual adjustments during layer 1 are reset by the watchdog.\n\n## Environment variables\n| Name | Meaning |\n|---|---|\n| `PRINTER_URL` | Moonraker URL, e.g. `http://192.168.1.50:7125` (replace the placeholder `PRINTER-IP`) |\n| `TELEGRAM_CHAT_ID` | Telegram chat ID (replace the placeholder `YOUR_CHAT_ID`) |\n| `OFFSET_COOL_PLATE` | Cool Plate – smooth cool plate |\n| `OFFSET_HIGH_TEMP_PLATE` | High Temp Plate – smooth high temp plate / effect plates |\n| `OFFSET_TEXTURED_PEI_PLATE` | Textured PEI Plate – textured PEI plate |\n| `OFFSET_ENGINEERING_PLATE` | Engineering Plate |\n| `OFFSET_TEXTURED_COOL_PLATE` | Textured Cool Plate |\n| `OFFSET_SUPERTACK_PLATE` | Supertack Plate – cool plate (SuperTack) |\n| `OFFSET_PLATE_FILAMENT` | Rules per plate + filament, e.g. `Cool Plate|PETG=off; Textured PEI Plate|PETG=0.15` (empty = none) |\n| `ENFORCE_UNTIL_LAYER` | set/watch up to this layer (1) |\n| `TOLERANCE_MM` | deviation in mm that triggers setting it again (0.004) |\n| `RETRY_MS` | minimum time between attempts (4000) |\n| `MAX_ATTEMPTS` | max. attempts, then Telegram warning (5) |\n| `TAIL_BYTES` | bytes from the end of the file for plate detection (65536) |\n\n**Offsets:** total Z-offset in mm (dot or comma). **Empty = disabled** → no offset is set for this plate (⚠️ message).\n\n**Rules** (`OFFSET_PLATE_FILAMENT`): `Plate|Filament=Value`, multiple separated by `;`. Plate exactly as in the G-code, filament case-insensitive. Value `off`, `aus`, `-` or empty → leave the offset untouched for this combination (ℹ️ message). Rules take precedence over the plate value.\n\nTemplate (example values, enter your own): `Cool Plate|PLA=0.17; Cool Plate|PETG=off; Textured PEI Plate|PLA=0.12; Textured PEI Plate|PETG=0.15; Textured PEI Plate|ABS=0.12; Textured PEI Plate|ASA=0.12; Textured PEI Plate|TPU=0.20`\n\n## Measurements (log from Sept 28)\n- G9111 sets the offset in several steps (0.02 → 0.12 → 0 → 0.02 → 0.05), stable afterwards.\n- `current_layer` jumps to 1 when the skirt starts (no `SET_PRINT_STATS_INFO` needed, GoKlipper evaluates `;LAYER_CHANGE`).\n\n## Changelog\n- **v1.3** – Optional rules per plate + filament (`OFFSET_PLATE_FILAMENT`), e.g. leave PETG on the Cool Plate untouched. Filament of the first layer from `filament_type` and the starting tool `T<n>`. English version of the flow.\n- **v1.2** – One offset per plate as its own environment variable (empty = off), all Orca plates prepared; placeholders for printer IP and chat ID; variables renamed (`PRINTER_URL`, `TELEGRAM_CHAT_ID`, …).\n- **v1.1** – Config moved to tab environment variables (with validation); plate detection is retried after an HTTP error instead of silently getting stuck; status polling skips while the previous request is pending (no request pile-up when the printer is off).\n- **v1.0** – First version: plate detection via range request, setting the offset + watchdog in layer 1, Telegram messages.",
+        "env": [
+            {
+                "name": "PRINTER_URL",
+                "value": "http://PRINTER-IP:7125",
+                "type": "str"
+            },
+            {
+                "name": "TELEGRAM_CHAT_ID",
+                "value": "YOUR_CHAT_ID",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_COOL_PLATE",
+                "value": "0.17",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_HIGH_TEMP_PLATE",
+                "value": "0.17",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_TEXTURED_PEI_PLATE",
+                "value": "0.12",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_ENGINEERING_PLATE",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_TEXTURED_COOL_PLATE",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_SUPERTACK_PLATE",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "OFFSET_PLATE_FILAMENT",
+                "value": "",
+                "type": "str"
+            },
+            {
+                "name": "ENFORCE_UNTIL_LAYER",
+                "value": "1",
+                "type": "num"
+            },
+            {
+                "name": "TOLERANCE_MM",
+                "value": "0.004",
+                "type": "num"
+            },
+            {
+                "name": "RETRY_MS",
+                "value": "4000",
+                "type": "num"
+            },
+            {
+                "name": "MAX_ATTEMPTS",
+                "value": "5",
+                "type": "num"
+            },
+            {
+                "name": "TAIL_BYTES",
+                "value": "65536",
+                "type": "num"
+            }
+        ]
+    },
+    {
+        "id": "9310e7044c370363",
+        "type": "comment",
+        "z": "20f6b748e37e9f6a",
+        "name": "Kobra S1 – Z-offset per build plate via Moonraker (see tab info)",
+        "info": "",
+        "x": 340,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "26e785c6bdce4ca4",
+        "type": "inject",
+        "z": "20f6b748e37e9f6a",
+        "name": "on deploy",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "x": 130,
+        "y": 100,
+        "wires": [
+            [
+                "791666203adf2fd0"
+            ]
+        ]
+    },
+    {
+        "id": "791666203adf2fd0",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "load CONFIG from env",
+        "func": "// ===== CONFIG Kobra S1 Z-Offset =====\n// Values live in the tab's environment variables (double-click the tab -> Environment variables)\n\n// Environment variable -> plate name as written in the G-code (\"; curr_bed_type = ...\", always English)\n// Empty value = disabled (no offset is set for this plate)\nconst PLATES = {\n    OFFSET_COOL_PLATE:          \"Cool Plate\",           // smooth cool plate\n    OFFSET_HIGH_TEMP_PLATE:     \"High Temp Plate\",      // smooth high temp plate (effect plates)\n    OFFSET_TEXTURED_PEI_PLATE:  \"Textured PEI Plate\",   // textured PEI plate\n    OFFSET_ENGINEERING_PLATE:   \"Engineering Plate\",    // engineering plate\n    OFFSET_TEXTURED_COOL_PLATE: \"Textured Cool Plate\",  // textured cool plate\n    OFFSET_SUPERTACK_PLATE:     \"Supertack Plate\"       // cool plate (SuperTack)\n};\n\nfunction num(name, def) {\n    const v = env.get(name);\n    if (v === undefined || v === null || String(v).trim() === \"\") return def;\n    const n = Number(String(v).trim().replace(\",\", \".\"));\n    return Number.isFinite(n) ? n : NaN;\n}\n\nconst errors = [];\nconst offsets = {};\nfor (const [name, plate] of Object.entries(PLATES)) {\n    const v = num(name, null);\n    if (v === null) continue;                 // empty -> disabled\n    if (Number.isNaN(v)) errors.push(name);\n    else offsets[plate] = v;\n}\n\n// Rules per plate + filament: \"Plate|Filament=Value; ...\" (value off/aus/-/empty = leave offset untouched)\nconst rules = {};\nfor (const r of String(env.get(\"OFFSET_PLATE_FILAMENT\") || \"\").split(\";\").map(s => s.trim()).filter(Boolean)) {\n    const m = r.match(/^([^|=]+)\\|([^|=]+)=(.*)$/);\n    const v = m ? m[3].trim() : \"\";\n    const n = [\"\", \"-\", \"aus\", \"off\"].includes(v.toLowerCase()) ? null : Number(v.replace(\",\", \".\"));\n    if (!m || Number.isNaN(n) || !Object.values(PLATES).includes(m[1].trim())) {\n        errors.push(\"OFFSET_PLATE_FILAMENT\");\n        break;\n    }\n    rules[`${m[1].trim()}|${m[2].trim().toUpperCase()}`] = n;\n}\n\nconst printerUrl = String(env.get(\"PRINTER_URL\") || \"\").trim().replace(/\\/+$/, \"\");\nconst chatId     = String(env.get(\"TELEGRAM_CHAT_ID\") || \"\").trim();\n\nconst cfg = {\n    printerUrl,\n    chatId: Number(chatId),\n    offsets,\n    rules,\n    enforceUntilLayer: num(\"ENFORCE_UNTIL_LAYER\", 1),\n    tolerance:         num(\"TOLERANCE_MM\", 0.004),\n    retryMs:           num(\"RETRY_MS\", 4000),\n    maxAttempts:       num(\"MAX_ATTEMPTS\", 5),\n    tailBytes:         num(\"TAIL_BYTES\", 65536)\n};\n\n// Validate (placeholders must be replaced)\nif (!/^https?:\\/\\/[^\\s]+$/.test(printerUrl) || printerUrl.includes(\"PRINTER-IP\")) errors.push(\"PRINTER_URL\");\nif (!/^-?\\d+$/.test(chatId)) errors.push(\"TELEGRAM_CHAT_ID\");\nif (!Object.keys(offsets).length && !Object.keys(rules).length) errors.push(\"no OFFSET_*\");\nfor (const [k, n] of [[\"enforceUntilLayer\",\"ENFORCE_UNTIL_LAYER\"], [\"tolerance\",\"TOLERANCE_MM\"],\n                      [\"retryMs\",\"RETRY_MS\"], [\"maxAttempts\",\"MAX_ATTEMPTS\"], [\"tailBytes\",\"TAIL_BYTES\"]]) {\n    if (!Number.isFinite(cfg[k]) || cfg[k] < 0) errors.push(n);\n}\n\nflow.set(\"kobra_job\", null);\nflow.set(\"kobra_busy\", false);\nif (errors.length) {\n    flow.set(\"kobra_cfg\", null);\n    node.error(\"Kobra CONFIG invalid: \" + errors.join(\", \"));\n    node.status({fill:\"red\", shape:\"ring\", text:\"CONFIG invalid: \" + errors.join(\", \")});\n    return null;\n}\nflow.set(\"kobra_cfg\", cfg);\nnode.status({fill:\"green\", shape:\"dot\", text:`CONFIG loaded (${Object.keys(offsets).join(\", \")}${Object.keys(rules).length ? `; ${Object.keys(rules).length} rules` : \"\"})`});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "26b13ac79d63c93b",
+        "type": "inject",
+        "z": "20f6b748e37e9f6a",
+        "name": "every 2 s",
+        "props": [],
+        "repeat": "2",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "3",
+        "topic": "",
+        "x": 130,
+        "y": 180,
+        "wires": [
+            [
+                "929aa71d989d4f8c"
+            ]
+        ]
+    },
+    {
+        "id": "929aa71d989d4f8c",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "prepare query",
+        "func": "const cfg = flow.get(\"kobra_cfg\");\nif (!cfg) return null;\n// Previous query still pending? (wait max. 30 s, then query anyway)\nconst busy = flow.get(\"kobra_busy\");\nif (busy && Date.now() - busy < 30000) return null;\nflow.set(\"kobra_busy\", Date.now());\nmsg.method = \"GET\";\nmsg.url = cfg.printerUrl +\n    \"/printer/objects/query?print_stats=state,filename,info\" +\n    \"&virtual_sdcard=current_layer,is_active&gcode_move=homing_origin\";\nmsg.kobraPoll = true;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 180,
+        "wires": [
+            [
+                "c7e427838b104528"
+            ]
+        ]
+    },
+    {
+        "id": "c7e427838b104528",
+        "type": "http request",
+        "z": "20f6b748e37e9f6a",
+        "name": "Moonraker Status",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 520,
+        "y": 180,
+        "wires": [
+            [
+                "49b4209bdcada4ba"
+            ]
+        ]
+    },
+    {
+        "id": "49b4209bdcada4ba",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "evaluate status",
+        "func": "// Outputs: [0] load G-code (end/start), [1] send offset, [2] Telegram\nflow.set(\"kobra_busy\", false);\nconst cfg = flow.get(\"kobra_cfg\");\nif (!cfg) return null;\n\nconst st = msg.payload && msg.payload.result && msg.payload.result.status;\nif (!st) {\n    node.status({fill:\"red\", shape:\"ring\", text:\"no data\"});\n    return null;\n}\n\nconst ps = st.print_stats || {};\nconst vs = st.virtual_sdcard || {};\nconst gm = st.gcode_move || {};\nconst state  = ps.state || \"?\";\nconst file   = ps.filename || \"\";\nconst layer  = (ps.info && ps.info.current_layer) || vs.current_layer || 0;\nconst origin = Number((gm.homing_origin || [0, 0, 0])[2]) || 0;\nconst now    = Date.now();\n\n// Not printing -> reset job\nif (state !== \"printing\" && state !== \"paused\") {\n    if (flow.get(\"kobra_job\")) flow.set(\"kobra_job\", null);\n    node.status({fill:\"grey\", shape:\"ring\", text:`${state} | Offset ${origin.toFixed(3)}`});\n    return null;\n}\n\n// New print -> create new job\nlet job = flow.get(\"kobra_job\");\nif (!job || job.file !== file) {\n    job = { file, plate: null, filament: null, rule: null, ruleOff: false, parts: {}, target: null, plateLoaded: false, plateRequested: false,\n            attempts: 0, lastApply: 0, measured: null, done: false, warned: false, notified: false };\n}\n\nconst out = [null, null, null];\n\n// 1) Fetch plate type + filaments once from the end of the file,\n//    starting tool (first T<n>) from the start of the file only if plate+filament rules exist\nif (!job.plateRequested && file) {\n    job.plateRequested = true;\n    job.parts = {};\n    const path = file.split(\"/\").map(encodeURIComponent).join(\"/\");\n    const url  = `${cfg.printerUrl}/server/files/gcodes/${path}`;\n    const tail = { url, method: \"GET\", headers: { Range: `bytes=-${cfg.tailBytes}` }, kobraFile: file, kobraPart: \"tail\" };\n    const head = { url, method: \"GET\", headers: { Range: \"bytes=0-131071\" }, kobraFile: file, kobraPart: \"head\" };\n    out[0] = Object.keys(cfg.rules).length ? [tail, head] : tail;\n}\n\n// 2) Set / watch the offset during the first layer\nif (state === \"printing\" && !job.done && layer >= 1 && layer <= cfg.enforceUntilLayer && job.plateLoaded) {\n    if (job.target === null) {\n        if (!job.warned) {\n            job.warned = true;\n            out[2] = job.ruleOff\n                ? { payload: `ℹ️ <b>Kobra S1</b>\\nRule ${job.plate} + ${job.filament} = off.\\nZ-offset stays at ${origin.toFixed(3)} mm.` }\n                : { payload: `⚠️ <b>Kobra S1</b>\\nPlate type \"${job.plate || \"unknown\"}\" not in CONFIG.\\nZ-offset stays at ${origin.toFixed(3)} mm.` };\n        }\n        job.done = true;\n    } else if (Math.abs(origin - job.target) > cfg.tolerance) {\n        if (job.measured === null) job.measured = origin;\n        if (now - job.lastApply >= cfg.retryMs) {\n            if (job.attempts >= cfg.maxAttempts) {\n                job.done = true;\n                out[2] = { payload: `❌ <b>Kobra S1</b>\\nZ-offset still at ${origin.toFixed(3)} instead of ${job.target.toFixed(2)} mm after ${job.attempts} attempts.\\nPlease check manually!` };\n            } else {\n                job.attempts++;\n                job.lastApply = now;\n                const cmd = `SET_GCODE_OFFSET Z=${job.target} MOVE=1`;\n                out[1] = {\n                    url: `${cfg.printerUrl}/printer/gcode/script?script=${encodeURIComponent(cmd)}`,\n                    method: \"POST\",\n                    payload: \"\",\n                    kobraCmd: cmd\n                };\n            }\n        }\n    } else if (!job.notified) {\n        job.notified = true;\n        const before = job.measured === null ? \"already matched\" : `measured ${job.measured.toFixed(3)}`;\n        out[2] = { payload: `✅ <b>Kobra S1</b>\\nZ-offset <b>${job.target.toFixed(2)} mm</b> set\\nPlate: ${job.plate}${job.filament ? `\\nFilament: ${job.filament}${job.rule ? \" (rule)\" : \"\"}` : \"\"}\\n(${before}, attempts: ${job.attempts})` };\n    }\n}\n\n// After the first layer, touch nothing (manual fine-tuning stays possible)\nif (layer > cfg.enforceUntilLayer) job.done = true;\n\nflow.set(\"kobra_job\", job);\nnode.status({\n    fill: job.done ? \"green\" : \"blue\", shape: \"dot\",\n    text: `${state} | L${layer} | ${origin.toFixed(3)} → ${job.target === null ? \"?\" : job.target.toFixed(2)} | ${job.plate || \"…\"}${job.filament ? \" + \" + job.filament : \"\"}`\n});\nnode.send(out);\nreturn null;",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 720,
+        "y": 180,
+        "wires": [
+            [
+                "33c95c2bbd9d862e"
+            ],
+            [
+                "c4a565795eb6e8db"
+            ],
+            [
+                "e16ff1ed93700fd3"
+            ]
+        ]
+    },
+    {
+        "id": "33c95c2bbd9d862e",
+        "type": "http request",
+        "z": "20f6b748e37e9f6a",
+        "name": "load G-code (end/start)",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 960,
+        "y": 120,
+        "wires": [
+            [
+                "2ae39210b5e24817"
+            ]
+        ]
+    },
+    {
+        "id": "2ae39210b5e24817",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "read plate + filament",
+        "func": "const cfg = flow.get(\"kobra_cfg\");\nconst job = flow.get(\"kobra_job\");\nif (!cfg || !job || job.file !== msg.kobraFile || job.plateLoaded) return null;\n\n// Collect parts: \"tail\" (plate, filaments), \"head\" (starting tool, only with rules)\nconst ok = msg.statusCode === 200 || msg.statusCode === 206;\njob.parts = job.parts || {};\njob.parts[msg.kobraPart] = { ok, status: msg.statusCode, txt: (ok && typeof msg.payload === \"string\") ? msg.payload : \"\" };\nconst needHead = Object.keys(cfg.rules).length > 0;\nif (!job.parts.tail || (needHead && !job.parts.head)) {\n    flow.set(\"kobra_job\", job);\n    return null;\n}\n\nconst tail = job.parts.tail;\nconst head = job.parts.head || { txt: \"\" };\njob.parts = {};               // don't keep the G-code text in the context\njob.plateLoaded = true;\n\nconst m = tail.txt.match(/;\\s*curr_bed_type\\s*=\\s*([^\\r\\n]+)/);\nif (m) {\n    job.plate = m[1].trim();\n\n    // Filament of the first layer = filament_type[starting tool]\n    const ft    = tail.txt.match(/;\\s*filament_type\\s*=\\s*([^\\r\\n]+)/);\n    const types = ft ? ft[1].split(\";\").map(s => s.trim()) : [];\n    const tool  = head.txt.match(/^\\s*T(\\d+)\\b/m);\n    job.filament = types.length === 1 ? types[0] : ((tool && types[Number(tool[1])]) || null);\n\n    const key = job.filament ? `${job.plate}|${job.filament.toUpperCase()}` : null;\n    if (key && key in cfg.rules) {\n        job.rule    = key;\n        job.target  = cfg.rules[key];          // null = rule \"off\"\n        job.ruleOff = job.target === null;\n    } else {\n        const t    = cfg.offsets[job.plate];\n        job.target = (typeof t === \"number\") ? t : null;\n    }\n} else {\n    job.plate  = tail.ok ? \"not found\" : `HTTP ${tail.status}`;\n    job.target = null;\n}\n\nflow.set(\"kobra_job\", job);\nnode.status({fill: job.target === null ? \"yellow\" : \"green\", shape:\"dot\",\n             text: `${job.plate}${job.filament ? \" + \" + job.filament : \"\"} → ${job.target === null ? (job.ruleOff ? \"rule off\" : \"no offset\") : job.target.toFixed(2)}`});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1180,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c4a565795eb6e8db",
+        "type": "http request",
+        "z": "20f6b748e37e9f6a",
+        "name": "send SET_GCODE_OFFSET",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 980,
+        "y": 180,
+        "wires": [
+            [
+                "777ca503a2a3196f"
+            ]
+        ]
+    },
+    {
+        "id": "777ca503a2a3196f",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "check response",
+        "func": "const ok = msg.statusCode === 200 && msg.payload && msg.payload.result === \"ok\";\nnode.status({fill: ok ? \"green\" : \"red\", shape:\"dot\",\n             text: `${ok ? \"OK\" : \"Error \" + msg.statusCode} | ${msg.kobraCmd}`});\nif (ok) return null;\nreturn { payload: `❌ <b>Kobra S1</b>\\nCommand failed (HTTP ${msg.statusCode}):\\n<code>${msg.kobraCmd}</code>` };",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1240,
+        "y": 180,
+        "wires": [
+            [
+                "e16ff1ed93700fd3"
+            ]
+        ]
+    },
+    {
+        "id": "e16ff1ed93700fd3",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "Telegram (delete & resend)",
+        "func": "// Delete-and-resend: delete the last message, send the new one\nconst cfg = flow.get(\"kobra_cfg\");\nif (!cfg) return null;\nconst lastId = flow.get(\"kobra_tg_lastId\");\nif (lastId) {\n    node.send({ payload: { chatId: cfg.chatId, type: \"deleteMessage\", content: lastId } });\n}\nnode.send({ payload: { chatId: cfg.chatId, type: \"message\", content: msg.payload,\n                       options: { parse_mode: \"HTML\" } }, kobraNew: true });\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1020,
+        "y": 280,
+        "wires": [
+            [
+                "d8c6b5bc1c737b4e"
+            ]
+        ]
+    },
+    {
+        "id": "d8c6b5bc1c737b4e",
+        "type": "telegram sender",
+        "z": "20f6b748e37e9f6a",
+        "name": "Node-Red Debug",
+        "bot": "70b348b8a0bf7034",
+        "haserroroutput": false,
+        "outputs": 1,
+        "x": 1290,
+        "y": 260,
+        "wires": [
+            [
+                "14d55e84b661e982"
+            ]
+        ]
+    },
+    {
+        "id": "14d55e84b661e982",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "remember message ID",
+        "func": "if (msg.kobraNew && msg.payload && msg.payload.sentMessageId) {\n    flow.set(\"kobra_tg_lastId\", msg.payload.sentMessageId);\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1580,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dec607b270d57b59",
+        "type": "catch",
+        "z": "20f6b748e37e9f6a",
+        "name": "HTTP error",
+        "scope": [
+            "c7e427838b104528",
+            "33c95c2bbd9d862e",
+            "c4a565795eb6e8db"
+        ],
+        "uncaught": false,
+        "x": 130,
+        "y": 340,
+        "wires": [
+            [
+                "7159355dda0dc622"
+            ]
+        ]
+    },
+    {
+        "id": "7159355dda0dc622",
+        "type": "function",
+        "z": "20f6b748e37e9f6a",
+        "name": "printer unreachable",
+        "func": "// Printer off / unreachable -> status only, no Telegram spam\nif (msg.kobraPoll) flow.set(\"kobra_busy\", false);\n\n// G-code request (end/start) failed -> retry on the next poll\nif (msg.kobraFile) {\n    const job = flow.get(\"kobra_job\");\n    if (job && job.file === msg.kobraFile && !job.plateLoaded) {\n        job.plateRequested = false;\n        job.parts = {};\n        flow.set(\"kobra_job\", job);\n    }\n}\nnode.status({fill:\"red\", shape:\"ring\", text: `${new Date().toLocaleTimeString(\"en-GB\")} ${msg.error && msg.error.message ? msg.error.message.slice(0,60) : \"Error\"}`});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "70b348b8a0bf7034",
+        "type": "telegram bot",
+        "botname": "Node-Red Debug",
+        "usernames": "",
+        "chatids": "",
+        "baseapiurl": "",
+        "testenvironment": false,
+        "updatemode": "polling",
+        "pollinterval": 300,
+        "usesocks": false,
+        "sockshost": "",
+        "socksprotocol": "socks5",
+        "socksport": 6667,
+        "socksusername": "anonymous",
+        "sockspassword": "",
+        "bothost": "",
+        "botpath": "",
+        "localbothost": "0.0.0.0",
+        "localbotport": 8443,
+        "publicbotport": 8443,
+        "privatekey": "",
+        "certificate": "",
+        "useselfsignedcertificate": false,
+        "sslterminated": false,
+        "verboselogging": false
+    },
+    {
+        "id": "653aea081fb32d2d",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-telegrambot": "19.0.3"
+        }
+    }
+]

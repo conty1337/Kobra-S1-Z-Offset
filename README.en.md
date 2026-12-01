@@ -6,7 +6,7 @@ Node-RED flow that automatically sets the Z-offset on the **Anycubic Kobra S1** 
 
 The firmware ignores `SET_GCODE_OFFSET` from the print file. That's why the flow sends the command through the **Moonraker API** (`/printer/gcode/script`), the same way the Fluidd console does.
 
-> The flow itself is in German (node names, status texts, Telegram messages). The variable names and this README are all you need to set it up.
+> There are two versions of the flow with the same function: [`Kobra_S1_Z-Offset.en.json`](Kobra_S1_Z-Offset.en.json) (English node names, status texts and Telegram messages) and [`Kobra_S1_Z-Offset.json`](Kobra_S1_Z-Offset.json) (German). The environment variables are the same in both.
 
 ## How it works
 
@@ -31,10 +31,10 @@ If the plate type is unknown, **nothing** is set. No offset is better than a wro
 
 ## Installation
 
-1. In Node-RED, import [`Kobra_S1_Z-Offset.json`](Kobra_S1_Z-Offset.json) via **Menu → Import**.
+1. In Node-RED, import [`Kobra_S1_Z-Offset.en.json`](Kobra_S1_Z-Offset.en.json) via **Menu → Import**. Import only one of the two versions.
 2. Enter the **bot token** in the Telegram bot config node (`Node-Red Debug`). The token is not part of the export. Optionally, add your chat ID under *Chat IDs* as an allowed user.
 3. Double-click the **Kobra S1 Z-Offset** tab to open its **environment variables**, replace the placeholders and adjust the offsets (see below).
-4. **Deploy**. The node `CONFIG aus Env laden` should show a green "CONFIG geladen (…)" with the active plates.
+4. **Deploy**. The node `load CONFIG from env` should show a green "CONFIG loaded (…)" with the active plates.
 
 ## Configuration (tab environment variables)
 
@@ -47,7 +47,7 @@ Double-click the **Kobra S1 Z-Offset** tab → **Environment variables**.
 | `PRINTER_URL` | `http://PRINTER-IP:7125` | `http://192.168.1.50:7125` (Moonraker) |
 | `TELEGRAM_CHAT_ID` | `YOUR_CHAT_ID` | `123456789` (groups: negative number) |
 
-As long as a placeholder is still there, `CONFIG aus Env laden` shows a red status and the flow stays inactive.
+As long as a placeholder is still there, `load CONFIG from env` shows a red status and the flow stays inactive.
 
 ### Z-offset per build plate
 
@@ -62,7 +62,7 @@ Each plate has its own variable. The value is the **total Z-offset in mm** (dot 
 | `OFFSET_TEXTURED_COOL_PLATE` | `Textured Cool Plate` | *empty* |
 | `OFFSET_SUPERTACK_PLATE` | `Supertack Plate` | *empty* |
 
-The defaults are the values for my printer. Only enter a plate once you've measured its value. The mapping from variable to Orca name is at the top of the function node `CONFIG aus Env laden` (`PLATES`), where you can add more plates if needed.
+The defaults are the values for my printer. Only enter a plate once you've measured its value. The mapping from variable to Orca name is at the top of the function node `load CONFIG from env` (`PLATES`), where you can add more plates if needed.
 
 ### Optional: rules per plate + filament
 
@@ -106,7 +106,7 @@ If a file uses several filaments, the filament of the first `T<n>` in the G-code
 
 ## Changelog
 
-- **v1.3** – Optional rules per plate + filament (`OFFSET_PLATE_FILAMENT`), e.g. leave PETG on the Cool Plate untouched. The filament of the first layer comes from `filament_type` and the starting tool `T<n>`.
+- **v1.3** – Optional rules per plate + filament (`OFFSET_PLATE_FILAMENT`), e.g. leave PETG on the Cool Plate untouched. The filament of the first layer comes from `filament_type` and the starting tool `T<n>`. English version of the flow (`Kobra_S1_Z-Offset.en.json`) and English README.
 - **v1.2**
   - Each plate has its own environment variable (empty = disabled). All Orca plates are prepared.
   - Placeholders for the printer IP and Telegram chat ID.
